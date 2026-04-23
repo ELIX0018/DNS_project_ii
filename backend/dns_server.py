@@ -1,8 +1,8 @@
 import socket
 import struct
 import threading
-from typing import List, Dict, Tuple
-from config import FilterConfig
+from typing import List, Dict, Tuple, Set
+from config import FilterConfig, extract_second_level_domain
 
 
 class DNSServer:
@@ -12,6 +12,8 @@ class DNSServer:
         self.running = False
         self.server_socket = None
         self.stats = {'queries': 0, 'blocked': 0}
+        self.query_records: Set[str] = set()
+        self._records_lock = threading.Lock()
 
     def parse_dns_query(self, data: bytes) -> Tuple[str, int]:
         """
@@ -138,6 +140,10 @@ class DNSServer:
         try:
             domain, qtype = self.parse_dns_query(data)
             
+            second_level_domain = extract_second_level_domain(domain)
+            with self._records_lock:
+                self.query_records.add(second_level_domain)
+            
             if self.should_block(domain):
                 self.stats['blocked'] += 1
                 return self.create_dns_response(data, is_blocked=True)
@@ -192,3 +198,18 @@ class DNSServer:
             'blocked': self.stats['blocked'],
             'upstream_dns': self.config.upstream_dns
         }
+
+    def get_query_records(self) -> List[str]:
+        """
+        获取所有查询记录（去重后的一级域名列表）
+        """
+        with self._records_lock:
+            return sorted(list(self.query_records))
+
+    def clear_query_records(self) -> bool:
+        """
+        清空所有查询记录
+        """
+        with self._records_lock:
+            self.query_records.clear()
+        return True
