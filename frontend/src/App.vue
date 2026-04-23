@@ -42,8 +42,24 @@
 
       <div class="stats-grid" style="margin-top: 16px;">
         <div class="stat-item">
-          <div class="stat-value">{{ status.upstream_dns }}</div>
-          <div class="stat-label">上游DNS服务器</div>
+          <div v-if="!editingUpstreamDns" class="stat-value editable-value" @click="startEditUpstreamDns">
+            {{ status.upstream_dns }}
+            <span class="edit-icon">✏️</span>
+          </div>
+          <div v-else class="stat-value edit-mode">
+            <input 
+              type="text" 
+              class="dns-input" 
+              v-model="newUpstreamDns"
+              placeholder="输入DNS服务器IP"
+              @keyup.enter="saveUpstreamDns"
+            >
+            <div class="dns-buttons">
+              <button class="btn btn-success btn-xs" @click="saveUpstreamDns">✓ 保存</button>
+              <button class="btn btn-danger btn-xs" @click="cancelEditUpstreamDns">✕ 取消</button>
+            </div>
+          </div>
+          <div class="stat-label">上游DNS服务器 <span class="hint-text">(点击修改)</span></div>
         </div>
         <div class="stat-item">
           <div class="stat-value">{{ status.blocked_keywords_count }}</div>
@@ -102,6 +118,13 @@
           @click="activeTab = 'ips'"
         >
           🌐 IP屏蔽
+        </button>
+        <button 
+          class="tab" 
+          :class="{ active: activeTab === 'records' }"
+          @click="activeTab = 'records'; fetchQueryRecords()"
+        >
+          📋 请求记录
         </button>
       </div>
 
@@ -207,6 +230,84 @@
               </button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 请求记录 -->
+      <div v-if="activeTab === 'records'">
+        <div class="records-header">
+          <div class="records-stats">
+            <span class="stats-text">📊 共 <strong>{{ queryRecords.length }}</strong> 个域名记录</span>
+          </div>
+          <div class="records-actions">
+            <button 
+              class="btn btn-primary btn-sm" 
+              @click="toggleEditMode"
+              :class="{ active: editMode }"
+            >
+              {{ editMode ? '✓ 完成编辑' : '✏️ 编辑' }}
+            </button>
+            <button 
+              class="btn btn-danger btn-sm" 
+              @click="clearQueryRecords"
+            >
+              🗑️ 清空记录
+            </button>
+            <button 
+              class="btn btn-success btn-sm" 
+              @click="fetchQueryRecords"
+            >
+              🔄 刷新
+            </button>
+          </div>
+        </div>
+
+        <div class="list-container">
+          <div v-if="queryRecords.length === 0" class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <p>暂无DNS查询记录</p>
+            <p class="hint-text">当DNS服务器接收到查询时，记录会显示在这里</p>
+          </div>
+          <div v-else>
+            <div 
+              v-for="record in queryRecords" 
+              :key="record.domain" 
+              class="list-item"
+              :class="{ 'blocked-item': record.is_blocked, 'edit-mode-item': editMode }"
+            >
+              <div class="record-info">
+                <input 
+                  v-if="editMode && !record.is_blocked"
+                  type="checkbox" 
+                  class="record-checkbox"
+                  v-model="selectedRecords"
+                  :value="record.domain"
+                >
+                <span class="item-name" :class="{ 'blocked-domain': record.is_blocked }">
+                  {{ record.domain }}
+                </span>
+                <span v-if="record.is_blocked" class="blocked-badge">已屏蔽</span>
+              </div>
+              <button 
+                v-if="editMode && !record.is_blocked"
+                class="btn btn-warning btn-sm" 
+                @click="blockSingleDomain(record.domain)"
+              >
+                🚫 屏蔽
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="editMode && selectedRecords.length > 0" class="batch-actions">
+          <div class="batch-info">
+            <span>已选择 <strong>{{ selectedRecords.length }}</strong> 个域名</span>
+          </div>
+          <button class="btn btn-warning" @click="blockSelectedDomains">
+            🚫 批量添加到屏蔽列表
+          </button>
         </div>
       </div>
     </div>
@@ -483,6 +584,13 @@ export default {
     const newKeyword = ref('')
     const newIp = ref('')
 
+    const editingUpstreamDns = ref(false)
+    const newUpstreamDns = ref('')
+
+    const queryRecords = ref([])
+    const editMode = ref(false)
+    const selectedRecords = ref([])
+
     const accordions = ref({
       windows: false,
       linux: false,
@@ -555,6 +663,44 @@ export default {
       }
     }
 
+    const fetchQueryRecords = async () => {
+      try {
+        const response = await axios.get('/api/query-records')
+        queryRecords.value = response.data.records
+      } catch (error) {
+        console.error('获取查询记录失败:', error)
+      }
+    }
+
+    const startEditUpstreamDns = () => {
+      newUpstreamDns.value = status.value.upstream_dns
+      editingUpstreamDns.value = true
+    }
+
+    const cancelEditUpstreamDns = () => {
+      editingUpstreamDns.value = false
+      newUpstreamDns.value = ''
+    }
+
+    const saveUpstreamDns = async () => {
+      if (!newUpstreamDns.value.trim()) {
+        showToast('DNS服务器地址不能为空', 'error')
+        return
+      }
+
+      try {
+        await axios.post('/api/upstream-dns', {
+          dns_server: newUpstreamDns.value.trim()
+        })
+        showToast(`已设置上游DNS服务器: ${newUpstreamDns.value.trim()}`)
+        editingUpstreamDns.value = false
+        newUpstreamDns.value = ''
+        fetchStatus()
+      } catch (error) {
+        showToast(error.response?.data?.error || '设置失败', 'error')
+      }
+    }
+
     const addDomain = async () => {
       if (!newDomain.value.trim()) return
       
@@ -566,6 +712,7 @@ export default {
         newDomain.value = ''
         fetchDomains()
         fetchStatus()
+        fetchQueryRecords()
       } catch (error) {
         showToast(error.response?.data?.error || '添加失败', 'error')
       }
@@ -579,6 +726,7 @@ export default {
         showToast(`已删除域名: ${domain}`)
         fetchDomains()
         fetchStatus()
+        fetchQueryRecords()
       } catch (error) {
         showToast(error.response?.data?.error || '删除失败', 'error')
       }
@@ -662,6 +810,73 @@ export default {
       }
     }
 
+    const toggleEditMode = () => {
+      editMode.value = !editMode.value
+      if (!editMode.value) {
+        selectedRecords.value = []
+      }
+    }
+
+    const clearQueryRecords = async () => {
+      try {
+        await axios.post('/api/query-records/clear')
+        showToast('查询记录已清空')
+        queryRecords.value = []
+        selectedRecords.value = []
+        editMode.value = false
+      } catch (error) {
+        showToast('清空记录失败', 'error')
+      }
+    }
+
+    const blockSingleDomain = async (domain) => {
+      try {
+        await axios.post('/api/domains', {
+          domain: domain
+        })
+        showToast(`已添加域名到屏蔽列表: ${domain}`)
+        fetchDomains()
+        fetchStatus()
+        fetchQueryRecords()
+      } catch (error) {
+        showToast(error.response?.data?.error || '添加失败', 'error')
+      }
+    }
+
+    const blockSelectedDomains = async () => {
+      if (selectedRecords.value.length === 0) {
+        showToast('请先选择要屏蔽的域名', 'error')
+        return
+      }
+
+      let successCount = 0
+      let failCount = 0
+
+      for (const domain of selectedRecords.value) {
+        try {
+          await axios.post('/api/domains', {
+            domain: domain
+          })
+          successCount++
+        } catch (error) {
+          failCount++
+        }
+      }
+
+      if (successCount > 0) {
+        showToast(`已添加 ${successCount} 个域名到屏蔽列表`)
+      }
+      if (failCount > 0) {
+        showToast(`${failCount} 个域名添加失败（可能已存在）`, 'error')
+      }
+
+      fetchDomains()
+      fetchStatus()
+      fetchQueryRecords()
+      selectedRecords.value = []
+      editMode.value = false
+    }
+
     let refreshInterval = null
 
     onMounted(() => {
@@ -670,7 +885,6 @@ export default {
       fetchKeywords()
       fetchIps()
       
-      // 每5秒刷新一次状态
       refreshInterval = setInterval(() => {
         fetchStatus()
       }, 5000)
@@ -692,9 +906,17 @@ export default {
       newDomain,
       newKeyword,
       newIp,
+      editingUpstreamDns,
+      newUpstreamDns,
+      queryRecords,
+      editMode,
+      selectedRecords,
       accordions,
       toast,
       toggleAccordion,
+      startEditUpstreamDns,
+      cancelEditUpstreamDns,
+      saveUpstreamDns,
       addDomain,
       removeDomain,
       addKeyword,
@@ -702,7 +924,12 @@ export default {
       addIp,
       removeIp,
       startServer,
-      stopServer
+      stopServer,
+      fetchQueryRecords,
+      toggleEditMode,
+      clearQueryRecords,
+      blockSingleDomain,
+      blockSelectedDomains
     }
   }
 }

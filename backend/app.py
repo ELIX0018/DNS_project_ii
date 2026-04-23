@@ -228,6 +228,55 @@ def reset_config():
     return jsonify({'success': True, 'message': '配置已重置为默认值'})
 
 
+@app.route('/api/upstream-dns', methods=['POST'])
+def set_upstream_dns():
+    """
+    设置上游DNS服务器
+    """
+    data = request.get_json()
+    dns_server = data.get('dns_server', '').strip()
+    
+    if not dns_server:
+        return jsonify({'error': 'DNS服务器地址不能为空'}), 400
+    
+    success, message = config.set_upstream_dns(dns_server)
+    if success:
+        return jsonify({'success': True, 'message': message})
+    else:
+        return jsonify({'error': message}), 400
+
+
+@app.route('/api/query-records', methods=['GET'])
+def get_query_records():
+    """
+    获取DNS查询记录（去重后的一级域名列表）
+    同时返回每个域名是否被屏蔽的信息
+    """
+    records = dns_server.get_query_records()
+    
+    records_with_status = []
+    for domain in records:
+        is_blocked = dns_server.should_block(domain)
+        records_with_status.append({
+            'domain': domain,
+            'is_blocked': is_blocked
+        })
+    
+    return jsonify({
+        'records': records_with_status,
+        'total': len(records_with_status)
+    })
+
+
+@app.route('/api/query-records/clear', methods=['POST'])
+def clear_query_records():
+    """
+    清空所有查询记录
+    """
+    dns_server.clear_query_records()
+    return jsonify({'success': True, 'message': '查询记录已清空'})
+
+
 @app.route('/')
 def index():
     """
