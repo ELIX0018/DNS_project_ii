@@ -1,7 +1,23 @@
 import json
 import os
 import re
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Set
+
+
+COMMON_TLDS = {
+    'com', 'org', 'net', 'edu', 'gov', 'mil', 'int',
+    'com.cn', 'net.cn', 'org.cn', 'gov.cn', 'edu.cn',
+    'co.jp', 'co.uk', 'co.kr', 'co.in', 'co.au',
+    'com.hk', 'net.hk', 'org.hk',
+    'com.tw', 'net.tw', 'org.tw',
+    'ac.cn', 'bj.cn', 'sh.cn', 'tj.cn', 'cq.cn',
+    'he.cn', 'sx.cn', 'nm.cn', 'ln.cn', 'jl.cn',
+    'hl.cn', 'js.cn', 'zj.cn', 'ah.cn', 'fj.cn',
+    'jx.cn', 'sd.cn', 'ha.cn', 'hb.cn', 'hn.cn',
+    'gd.cn', 'gx.cn', 'hi.cn', 'sc.cn', 'gz.cn',
+    'yn.cn', 'xz.cn', 'sn.cn', 'gs.cn', 'qh.cn',
+    'nx.cn', 'xj.cn', 'tw.cn', 'hk.cn', 'mo.cn'
+}
 
 
 def extract_domain_from_url(url: str) -> str:
@@ -56,6 +72,38 @@ def is_valid_domain(domain: str) -> bool:
             return False
     
     return True
+
+
+def extract_second_level_domain(domain: str) -> str:
+    """
+    从完整域名中提取一级域名（二级域名 + 顶级域名）
+    例如：
+    - www.example.com -> example.com
+    - sub.example.co.uk -> example.co.uk
+    - mail.google.com -> google.com
+    """
+    if not domain:
+        return domain
+    
+    domain = domain.lower().strip().rstrip('.')
+    labels = domain.split('.')
+    
+    if len(labels) <= 2:
+        return domain
+    
+    for i in range(len(labels) - 1):
+        tld_candidate = '.'.join(labels[i:])
+        if tld_candidate in COMMON_TLDS:
+            if i > 0:
+                return '.'.join(labels[i-1:])
+            return domain
+    
+    for i in range(len(labels) - 2, -1, -1):
+        tld_candidate = '.'.join(labels[i+1:])
+        if tld_candidate in COMMON_TLDS:
+            return '.'.join(labels[i:])
+    
+    return '.'.join(labels[-2:])
 
 
 class FilterConfig:
@@ -265,3 +313,23 @@ class FilterConfig:
             'timeout': self.timeout,
             'port': self.port
         }
+
+    def set_upstream_dns(self, dns_server: str) -> Tuple[bool, str]:
+        """
+        设置上游DNS服务器
+        返回: (成功与否, 消息)
+        """
+        dns_server = dns_server.strip()
+        
+        if not dns_server:
+            return False, "DNS服务器地址不能为空"
+        
+        import ipaddress
+        try:
+            ipaddress.ip_address(dns_server)
+        except ValueError:
+            return False, f"无效的IP地址: {dns_server}"
+        
+        self.upstream_dns = dns_server
+        self.save_config()
+        return True, f"已设置上游DNS服务器: {dns_server}"
