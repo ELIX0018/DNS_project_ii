@@ -500,6 +500,21 @@ body {
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
 }
 
+.dns-input-error {
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+}
+
+.dns-input-error:focus {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+}
+
+.dns-error-message {
+  font-size: 0.8rem;
+  color: #ef4444;
+  font-weight: 500;
+}
+
 .dns-buttons {
   display: flex;
   gap: 8px;

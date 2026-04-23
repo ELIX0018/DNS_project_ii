@@ -50,12 +50,16 @@
             <input 
               type="text" 
               class="dns-input" 
+              :class="{ 'dns-input-error': !isUpstreamDnsValid && newUpstreamDns.trim() }"
               v-model="newUpstreamDns"
-              placeholder="输入DNS服务器IP"
+              placeholder="输入DNS服务器IP（如：8.8.8.8）"
               @keyup.enter="saveUpstreamDns"
             >
+            <div v-if="!isUpstreamDnsValid && newUpstreamDns.trim()" class="dns-error-message">
+              请输入有效的IP地址
+            </div>
             <div class="dns-buttons">
-              <button class="btn btn-success btn-xs" @click="saveUpstreamDns">✓ 保存</button>
+              <button class="btn btn-success btn-xs" @click="saveUpstreamDns" :disabled="!isUpstreamDnsValid">✓ 保存</button>
               <button class="btn btn-danger btn-xs" @click="cancelEditUpstreamDns">✕ 取消</button>
             </div>
           </div>
@@ -556,7 +560,7 @@ nslookup google.com 127.0.0.1
 </template>
 
 <script>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
 
 export default {
@@ -586,6 +590,17 @@ export default {
 
     const editingUpstreamDns = ref(false)
     const newUpstreamDns = ref('')
+
+    const isValidIpAddress = (ip) => {
+      if (!ip || !ip.trim()) return false
+      const trimmedIp = ip.trim()
+      const ipv4Pattern = /^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/
+      return ipv4Pattern.test(trimmedIp)
+    }
+
+    const isUpstreamDnsValid = computed(() => {
+      return isValidIpAddress(newUpstreamDns.value)
+    })
 
     const queryRecords = ref([])
     const editMode = ref(false)
@@ -685,6 +700,11 @@ export default {
     const saveUpstreamDns = async () => {
       if (!newUpstreamDns.value.trim()) {
         showToast('DNS服务器地址不能为空', 'error')
+        return
+      }
+
+      if (!isValidIpAddress(newUpstreamDns.value)) {
+        showToast('请输入有效的IP地址', 'error')
         return
       }
 
@@ -908,6 +928,7 @@ export default {
       newIp,
       editingUpstreamDns,
       newUpstreamDns,
+      isUpstreamDnsValid,
       queryRecords,
       editMode,
       selectedRecords,
