@@ -454,3 +454,181 @@ body {
     flex-wrap: wrap;
   }
 }
+
+/* 上游DNS编辑样式 */
+.editable-value {
+  cursor: pointer;
+  position: relative;
+  transition: color 0.2s ease;
+}
+
+.editable-value:hover {
+  color: #4f46e5;
+}
+
+.edit-icon {
+  font-size: 0.75rem;
+  margin-left: 6px;
+  opacity: 0.5;
+  transition: opacity 0.2s ease;
+}
+
+.editable-value:hover .edit-icon {
+  opacity: 1;
+}
+
+.stat-value.edit-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.dns-input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 2px solid #667eea;
+  border-radius: 6px;
+  font-size: 1rem;
+  text-align: center;
+  font-weight: 600;
+  color: #667eea;
+}
+
+.dns-input:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+}
+
+.dns-input-error {
+  border-color: #ef4444 !important;
+  color: #ef4444 !important;
+}
+
+.dns-input-error:focus {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2) !important;
+}
+
+.dns-error-message {
+  font-size: 0.8rem;
+  color: #ef4444;
+  font-weight: 500;
+}
+
+.dns-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-xs {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.hint-text {
+  font-size: 0.8rem;
+  color: #94a3b8;
+  font-weight: normal;
+}
+
+/* 请求记录样式 */
+.records-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.records-stats {
+  font-size: 0.95rem;
+  color: #64748b;
+}
+
+.stats-text strong {
+  color: #667eea;
+  font-size: 1.1rem;
+}
+
+.records-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.blocked-domain {
+  color: #ef4444 !important;
+  font-weight: 600;
+}
+
+.blocked-badge {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-left: 8px;
+}
+
+.blocked-item {
+  background: #fef2f2;
+}
+
+.blocked-item:hover {
+  background: #fee2e2 !important;
+}
+
+.record-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.record-checkbox {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #667eea;
+}
+
+.edit-mode-item {
+  padding-left: 12px;
+}
+
+.batch-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding: 16px;
+  background: #f8fafc;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.batch-info {
+  font-size: 0.95rem;
+  color: #64748b;
+}
+
+.batch-info strong {
+  color: #667eea;
+  font-size: 1.1rem;
+}
+
+.btn-warning {
+  background: #f59e0b;
+  color: white;
+}
+
+.btn-warning:hover {
+  background: #d97706;
+  transform: translateY(-2px);
+}
+
+.btn.active {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+  transform: none !important;
+}
