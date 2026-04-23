@@ -1,7 +1,8 @@
 import socket
 import struct
 import threading
-from typing import List, Dict, Tuple, Set
+import time
+from typing import List, Dict, Tuple
 from config import FilterConfig, extract_second_level_domain
 
 
@@ -12,7 +13,7 @@ class DNSServer:
         self.running = False
         self.server_socket = None
         self.stats = {'queries': 0, 'blocked': 0}
-        self.query_records: Set[str] = set()
+        self.query_records: Dict[str, float] = {}
         self._records_lock = threading.Lock()
 
     def parse_dns_query(self, data: bytes) -> Tuple[str, int]:
@@ -142,7 +143,7 @@ class DNSServer:
             
             second_level_domain = extract_second_level_domain(domain)
             with self._records_lock:
-                self.query_records.add(second_level_domain)
+                self.query_records[second_level_domain] = time.time()
             
             if self.should_block(domain):
                 self.stats['blocked'] += 1
@@ -202,9 +203,15 @@ class DNSServer:
     def get_query_records(self) -> List[str]:
         """
         获取所有查询记录（去重后的一级域名列表）
+        按最后访问时间从新到旧排序
         """
         with self._records_lock:
-            return sorted(list(self.query_records))
+            sorted_domains = sorted(
+                self.query_records.items(),
+                key=lambda x: x[1],
+                reverse=True
+            )
+            return [domain for domain, timestamp in sorted_domains]
 
     def clear_query_records(self) -> bool:
         """
